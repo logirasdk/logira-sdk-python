@@ -1,0 +1,19 @@
+Metadata-Version: 2.1
+Name: logira-sdk
+Version: 0.1.0
+Summary: Official Python client library for Logira
+Author-email: Logira <support@logira.com>
+License: MIT
+Project-URL: Homepage, https://logira.com
+Project-URL: Repository, https://github.com/logira/logira-sdk-python
+Classifier: Programming Language :: Python :: 3
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Classifier: License :: OSI Approved :: MIT License
+Classifier: Operating System :: OS Independent
+Classifier: Intended Audience :: Developers
+Classifier: Topic :: System :: Logging
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Provides-Extra: dev
