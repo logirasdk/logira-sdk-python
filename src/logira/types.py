@@ -56,6 +56,8 @@ class LoggerConfig:
     max_queue_size: int         = 10_000
 
     def __post_init__(self) -> None:
+        if not isinstance(self.api_key, str):
+            raise TypeError(f"api_key must be a str, got {type(self.api_key).__name__}")
         self.api_key = self.api_key.strip()
         if not self.api_key:
             raise ValueError("api_key must not be empty")
@@ -65,10 +67,14 @@ class LoggerConfig:
                 "as issued by the Logira dashboard"
             )
         if self.service is not None:
+            if not isinstance(self.service, str):
+                raise TypeError(f"service must be a str, got {type(self.service).__name__}")
             self.service = self.service.strip()
             if not self.service:
                 raise ValueError("service must not be an empty string; use None to omit it")
         if self.environment is not None:
+            if not isinstance(self.environment, str):
+                raise TypeError(f"environment must be a str, got {type(self.environment).__name__}")
             self.environment = self.environment.strip()
             if not self.environment:
                 raise ValueError("environment must not be an empty string; use None to omit it")
@@ -94,13 +100,24 @@ class LoggerConfig:
         if self.max_queue_size < 1:
             raise ValueError(f"max_queue_size must be >= 1, got {self.max_queue_size}")
         # Normalise here so Logger and any caller reading config.endpoint agree.
+        if not isinstance(self.endpoint, str):
+            raise TypeError(f"endpoint must be a str, got {type(self.endpoint).__name__}")
         self.endpoint = self.endpoint.rstrip("/")
-        if self.endpoint.endswith("/v1"):
-            self.endpoint = self.endpoint[:-3]
+        # Strip any number of trailing /v1 segments (e.g. if the user accidentally
+        # passed "https://api.logira.com/v1/v1/").
+        while self.endpoint.endswith("/v1"):
+            self.endpoint = self.endpoint[:-3].rstrip("/")
         if not self.endpoint:
             raise ValueError("endpoint must not be empty")
         if not (self.endpoint.startswith("http://") or self.endpoint.startswith("https://")):
             raise ValueError("endpoint must start with http:// or https://")
+        if self.endpoint.startswith("http://"):
+            warnings.warn(
+                "endpoint uses HTTP instead of HTTPS; the API key will be transmitted in "
+                "plaintext. Use https:// in production.",
+                UserWarning,
+                stacklevel=2,
+            )
 
 
 @dataclass
@@ -119,7 +136,13 @@ class LogEntry:
             raise TypeError(
                 f"message must be a str, got {type(self.message).__name__}"
             )
+        if self.trace_id is not None and not isinstance(self.trace_id, str):
+            raise TypeError(f"trace_id must be a str, got {type(self.trace_id).__name__}")
         if self.created_at is not None:
+            if not isinstance(self.created_at, str):
+                raise TypeError(
+                    f"created_at must be a str, got {type(self.created_at).__name__}"
+                )
             # Require a time component (position 10 must be 'T' or space separator).
             # fromisoformat on Python 3.11+ accepts bare date strings like "2024-01-01"
             # but the API requires a full datetime, so we enforce the separator first.

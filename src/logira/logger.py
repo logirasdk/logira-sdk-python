@@ -78,8 +78,8 @@ class Logger:
         self._enqueue(LogLevel.DEBUG, message, metadata, created_at, trace_id)
 
     def custom(self, level: str, message: str, metadata: dict[str, Any] | None = None, *, created_at: str | None = None, trace_id: str | None = None) -> None:
-        level_str = level.value if isinstance(level, LogLevel) else str(level)
-        if not level_str.strip():
+        level_str = (level.value if isinstance(level, LogLevel) else str(level)).strip()
+        if not level_str:
             raise ValueError("level must be a non-empty string")
         self._enqueue(level_str, message, metadata, created_at, trace_id)
 
@@ -281,14 +281,30 @@ class Logger:
         # frozen.  The atexit _final_flush provides a second safety net on
         # clean process exit.
         self._stop.set()
-        try:
-            self.flush()
-        except Exception:
-            pass
+
+        # Best-effort flush — but only if _lock is not currently held.
+        # threading.Lock is NOT reentrant: if a SIGINT fires while the main
+        # thread holds _lock inside _enqueue (Python delivers signals between
+        # bytecodes), calling flush() here would immediately deadlock because
+        # flush() tries to acquire _lock with blocking=True.  Attempting a
+        # non-blocking acquire first lets us detect this case safely.  When
+        # the acquire fails, _stop is already set so the background thread's
+        # terminal flush will drain any queued entries.
+        if self._lock.acquire(blocking=False):
+            self._lock.release()
+            try:
+                self.flush()
+            except Exception:
+                pass
+
         # Chain to the previously registered SIGINT handler (e.g. uvicorn's).
         if callable(self._old_sigint):
             self._old_sigint(signum, frame)
         elif self._old_sigint is not signal.SIG_IGN:
             # SIG_DFL or unknown non-callable: perform the default SIGINT action.
             # SIG_IGN means the caller explicitly silenced SIGINT — do not terminate.
-            raise SystemExit(0)
+            # Raise KeyboardInterrupt rather than SystemExit(0): exit code 0 signals
+            # clean success, but SIGINT is user-initiated termination.  Frameworks and
+            # process supervisors inspect the exit reason; KeyboardInterrupt propagates
+            # correctly through Python's default uncaught-exception handler.
+            raise KeyboardInterrupt()

@@ -103,6 +103,13 @@ class TestLogLevelHelpers:
         lg.flush()
         assert lg.batches[-1][0]["created_at"] == "2024-01-01T00:00:00Z"
 
+    def test_custom_whitespace_padded_level_is_stripped(self):
+        """Whitespace around a custom level string must be stripped before it is stored."""
+        lg = make_logger(batch_size=1)
+        lg.custom("  trace  ", "detail")
+        lg.flush()
+        assert lg.batches[-1][0]["level"] == "trace"
+
     def test_metadata_attached(self):
         lg = make_logger(batch_size=1)
         lg.info("with meta", metadata={"user_id": 42})
@@ -351,19 +358,25 @@ class TestConcurrency:
 
 class TestEndpointNormalisation:
     def test_strips_trailing_slash(self):
-        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="http://localhost:3000/")
+        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://localhost:3000/")
         lg = CapturingLogger(cfg)
-        assert lg._endpoint == "http://localhost:3000"
+        assert lg._endpoint == "https://localhost:3000"
 
     def test_strips_trailing_v1(self):
-        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="http://localhost:3000/v1")
+        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://localhost:3000/v1")
         lg = CapturingLogger(cfg)
-        assert lg._endpoint == "http://localhost:3000"
+        assert lg._endpoint == "https://localhost:3000"
 
     def test_strips_trailing_v1_with_slash(self):
-        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="http://localhost:3000/v1/")
+        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://localhost:3000/v1/")
         lg = CapturingLogger(cfg)
-        assert lg._endpoint == "http://localhost:3000"
+        assert lg._endpoint == "https://localhost:3000"
+
+    def test_strips_repeated_v1_segments(self):
+        """Multiple /v1 segments must all be stripped (e.g. user copied the full batch URL)."""
+        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://localhost:3000/v1/v1/")
+        lg = CapturingLogger(cfg)
+        assert lg._endpoint == "https://localhost:3000"
 
 
 # ---------------------------------------------------------------------------
@@ -621,8 +634,8 @@ class TestLoggerConfigValidation:
             LoggerConfig(api_key=_VALID_KEY, endpoint="not-a-url")
 
     def test_endpoint_normalised_in_config(self):
-        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="http://localhost:3000/v1/")
-        assert cfg.endpoint == "http://localhost:3000"
+        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://localhost:3000/v1/")
+        assert cfg.endpoint == "https://localhost:3000"
 
     def test_https_endpoint_accepted(self):
         cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://api.logira.com")
@@ -631,6 +644,47 @@ class TestLoggerConfigValidation:
     def test_default_endpoint_is_production(self):
         cfg = LoggerConfig(api_key=_VALID_KEY)
         assert cfg.endpoint == "https://api.logira.com"
+
+    def test_non_string_api_key_raises_type_error(self):
+        """Passing a non-string api_key must raise TypeError, not AttributeError."""
+        with pytest.raises(TypeError, match="api_key"):
+            LoggerConfig(api_key=12345)  # type: ignore[arg-type]
+
+    def test_none_api_key_raises_type_error(self):
+        with pytest.raises(TypeError, match="api_key"):
+            LoggerConfig(api_key=None)  # type: ignore[arg-type]
+
+    def test_non_string_service_raises_type_error(self):
+        with pytest.raises(TypeError, match="service"):
+            LoggerConfig(api_key=_VALID_KEY, service=42)  # type: ignore[arg-type]
+
+    def test_non_string_environment_raises_type_error(self):
+        with pytest.raises(TypeError, match="environment"):
+            LoggerConfig(api_key=_VALID_KEY, environment=True)  # type: ignore[arg-type]
+
+    def test_http_endpoint_warns(self):
+        """HTTP endpoints must trigger a UserWarning about plaintext API key transmission."""
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            LoggerConfig(api_key=_VALID_KEY, endpoint="http://localhost:3000")
+        assert any(
+            issubclass(w.category, UserWarning) and "plaintext" in str(w.message).lower()
+            for w in caught
+        )
+
+    def test_https_endpoint_does_not_warn(self):
+        """HTTPS endpoints must not trigger the plaintext warning."""
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            LoggerConfig(api_key=_VALID_KEY, endpoint="https://api.logira.com")
+        assert not any(
+            issubclass(w.category, UserWarning) and "plaintext" in str(w.message).lower()
+            for w in caught
+        )
+
+    def test_non_string_endpoint_raises_type_error(self):
+        with pytest.raises(TypeError, match="endpoint"):
+            LoggerConfig(api_key=_VALID_KEY, endpoint=None)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
@@ -647,6 +701,18 @@ class TestLogEntryValidation:
         lg = make_logger()
         with pytest.raises(TypeError, match="message"):
             lg.info(Exception("oops"))  # type: ignore[arg-type]
+
+    def test_non_string_created_at_raises_type_error(self):
+        """created_at must be a str; passing an int must raise TypeError, not an index error."""
+        lg = make_logger()
+        with pytest.raises(TypeError, match="created_at"):
+            lg.info("msg", created_at=20240101)  # type: ignore[arg-type]
+
+    def test_non_string_trace_id_raises_type_error(self):
+        """trace_id must be a str; a non-string must raise TypeError at enqueue time."""
+        lg = make_logger()
+        with pytest.raises(TypeError, match="trace_id"):
+            lg.info("msg", trace_id=42)  # type: ignore[arg-type]
 
     def test_invalid_created_at_raises(self):
         lg = make_logger()
@@ -834,11 +900,11 @@ class TestSigint:
         # Must not raise SystemExit(0); if it does the test fails.
         lg._handle_sigint(signal.SIGINT, None)
 
-    def test_sig_dfl_raises_system_exit(self):
-        """If the previous handler was SIG_DFL (default), _handle_sigint must raise SystemExit."""
+    def test_sig_dfl_raises_keyboard_interrupt(self):
+        """If the previous handler was SIG_DFL (default), _handle_sigint must raise KeyboardInterrupt."""
         lg = make_logger()
         lg._old_sigint = signal.SIG_DFL
-        with pytest.raises(SystemExit):
+        with pytest.raises(KeyboardInterrupt):
             lg._handle_sigint(signal.SIGINT, None)
 
     def test_callable_handler_is_invoked(self):
@@ -849,3 +915,31 @@ class TestSigint:
         lg._handle_sigint(signal.SIGINT, None)
         assert len(called) == 1
         assert called[0][0] == signal.SIGINT
+
+    def test_sigint_while_lock_held_does_not_deadlock(self):
+        """_handle_sigint must not deadlock when _lock is already held by the calling thread.
+
+        threading.Lock is not reentrant: if a SIGINT fires while the main thread
+        holds _lock inside _enqueue, calling flush() without the non-blocking
+        guard would block forever.  This test replicates that condition by
+        acquiring _lock before invoking _handle_sigint and verifying that the
+        handler returns within 2 s.
+        """
+        lg = make_logger()
+        lg._old_sigint = signal.SIG_IGN  # prevent KeyboardInterrupt from the handler
+
+        completed: list[bool] = []
+
+        def run() -> None:
+            lg._lock.acquire()
+            try:
+                lg._handle_sigint(signal.SIGINT, None)
+                completed.append(True)
+            finally:
+                lg._lock.release()
+
+        t = threading.Thread(target=run)
+        t.start()
+        t.join(timeout=2)
+        assert not t.is_alive(), "deadlock: _handle_sigint blocked waiting for _lock"
+        assert completed == [True]
