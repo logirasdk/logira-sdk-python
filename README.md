@@ -1,6 +1,6 @@
 # logira-sdk
 
-Official Python client library for [Logira](https://logira.com) — structured logging without the complexity.
+Official Python client library for [Logira](https://logirasdk.com) — structured logging without the complexity.
 
 ## Installation
 
@@ -35,7 +35,7 @@ logger.custom("trace", "Entering function", metadata={"fn": "process_order"})
 | `service` | `str \| None` | `None` | Service name attached to every log entry |
 | `batch_size` | `int` | `20` | Flush when this many entries are buffered |
 | `flush_interval` | `float` | `5.0` | Flush every N seconds in the background |
-| `endpoint` | `str` | `http://localhost:3000` | API base URL (must start with `http://` or `https://`, without `/v1`) |
+| `endpoint` | `str` | `https://api.logirasdk.com` | API base URL (must start with `http://` or `https://`, without `/v1`) |
 | `max_queue_size` | `int` | `10000` | Maximum entries held in memory; oldest entries are dropped when exceeded |
 
 `created_at`, when supplied, must be an ISO 8601 datetime string (e.g. `"2024-01-01T00:00:00Z"`). An invalid value raises `ValueError` at call time.

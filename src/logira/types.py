@@ -32,7 +32,7 @@ class LoggerConfig:
     """Configuration for :class:`Logger`.
 
     ``endpoint`` must be the base URL of the Logira API **without** a
-    trailing ``/v1`` segment, e.g. ``"https://api.logira.com"`` or
+    trailing ``/v1`` segment, e.g. ``"https://api.logirasdk.com"`` or
     ``"http://localhost:3000"``.  The SDK appends ``/v1/logs/batch``
     internally.  If ``/v1`` is accidentally included it will be stripped
     at construction time.
@@ -48,7 +48,7 @@ class LoggerConfig:
     than this with a permanent 400, which would cause silent log loss.
     """
     api_key:        str
-    endpoint:       str         = "https://api.logira.com"
+    endpoint:       str         = "https://api.logirasdk.com"
     batch_size:     int         = 20
     flush_interval: float       = 5.0
     service:        str | None  = None
@@ -104,7 +104,7 @@ class LoggerConfig:
             raise TypeError(f"endpoint must be a str, got {type(self.endpoint).__name__}")
         self.endpoint = self.endpoint.rstrip("/")
         # Strip any number of trailing /v1 segments (e.g. if the user accidentally
-        # passed "https://api.logira.com/v1/v1/").
+        # passed "https://api.logirasdk.com/v1/v1/").
         while self.endpoint.endswith("/v1"):
             self.endpoint = self.endpoint[:-3].rstrip("/")
         if not self.endpoint:

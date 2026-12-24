@@ -70,4 +70,4 @@ tests/
 - Multiple `Logger` instances each install a chained SIGINT handler. Each `_handle_sigint` call is non-blocking (no thread join), so chained handlers complete quickly.
 - `flush()` returning `False` means entries were requeued — they will be retried on the next periodic flush or the next explicit `flush()` call.
 - `flush()` returning `True` does not guarantee delivery: it also returns `True` when another flush is already in progress (entries are safe and will be delivered by the concurrent flush).
-- `/v1` stripping in `LoggerConfig` is a loop, not a single `if` — an endpoint like `"https://api.logira.com/v1/v1/"` is correctly reduced to `"https://api.logira.com"`.
+- `/v1` stripping in `LoggerConfig` is a loop, not a single `if` — an endpoint like `"https://api.logirasdk.com/v1/v1/"` is correctly reduced to `"https://api.logirasdk.com"`.

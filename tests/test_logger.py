@@ -638,12 +638,12 @@ class TestLoggerConfigValidation:
         assert cfg.endpoint == "https://localhost:3000"
 
     def test_https_endpoint_accepted(self):
-        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://api.logira.com")
-        assert cfg.endpoint == "https://api.logira.com"
+        cfg = LoggerConfig(api_key=_VALID_KEY, endpoint="https://api.logirasdk.com")
+        assert cfg.endpoint == "https://api.logirasdk.com"
 
     def test_default_endpoint_is_production(self):
         cfg = LoggerConfig(api_key=_VALID_KEY)
-        assert cfg.endpoint == "https://api.logira.com"
+        assert cfg.endpoint == "https://api.logirasdk.com"
 
     def test_non_string_api_key_raises_type_error(self):
         """Passing a non-string api_key must raise TypeError, not AttributeError."""
@@ -676,7 +676,7 @@ class TestLoggerConfigValidation:
         """HTTPS endpoints must not trigger the plaintext warning."""
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            LoggerConfig(api_key=_VALID_KEY, endpoint="https://api.logira.com")
+            LoggerConfig(api_key=_VALID_KEY, endpoint="https://api.logirasdk.com")
         assert not any(
             issubclass(w.category, UserWarning) and "plaintext" in str(w.message).lower()
             for w in caught
