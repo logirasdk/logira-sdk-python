@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+
+# Claude
+.claude/
+CLAUDE.md
