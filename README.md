@@ -5,7 +5,7 @@ Official Python client library for [Logira](https://logirasdk.com) — structure
 ## Installation
 
 ```bash
-pip install logira-sdk
+pip install logira-sdk-python
 ```
 
 ## Quick start

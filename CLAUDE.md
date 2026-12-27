@@ -4,7 +4,7 @@ Python client library for the Logira logging API.
 
 ## Package
 
-- pip: `logira-sdk`
+- pip: `logira-sdk-python`
 - Import: `from logira import Logger, LoggerConfig`
 - Entry point: `src/logira/logger.py`
 
